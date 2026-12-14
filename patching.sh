@@ -28,7 +28,6 @@ verificar_root() {
     fi
 }
 
-
 #-----------------------------------------------------------
 # Validar condiciones antes de actualizar
 #-----------------------------------------------------------
@@ -79,11 +78,9 @@ validar_condiciones_actualizacion() {
     return 0
 }
 
-
 #-----------------------------------------------------------
 # Validar respuesta si/no
 #-----------------------------------------------------------
-
 validar_respuesta() {
 
     local opcion
@@ -106,31 +103,35 @@ validar_respuesta() {
     done
 }
 
-
 #-----------------------------------------------------------
 # Excluir paquetes
 #-----------------------------------------------------------
-
-exclude() {
-
-    while true; do
-        read -ra comando -p "Inserta el comando con los paquetes a excluir (ejemplo dnf update --exclude=java* -y): "
-        case "${comando[0]}" in
-            dnf)
-                echo "Ejecutando: ${comando[*]}"
-                "${comando[@]}"
-                break
-                ;;
-            *)
-                echo -e "${RED}Comando no permitido.${NC}"
-                validar_respuesta
-                if [[ $? -ne 0 ]]; then
-                    break
-                fi
-                ;;
+exclude(){
+    for arg in "$@"; do
+        case "$arg" in
+            --exclude=*) EXCLUDES+=("$arg");;
         esac
     done
 }
+# exclude() {
+#     while true; do
+#         read -ra comando -p "Inserta el comando con los paquetes a excluir (ejemplo dnf update --exclude=java* -y): "
+#         case "${comando[0]}" in
+#             dnf)
+#                 echo "Ejecutando: ${comando[*]}"
+#                 "${comando[@]}"
+#                 break
+#                 ;;
+#             *)
+#                 echo -e "${RED}Comando no permitido.${NC}"
+#                 validar_respuesta
+#                 if [[ $? -ne 0 ]]; then
+#                     break
+#                 fi
+#                 ;;
+#         esac
+#     done
+# }
 
 #-----------------------------------------------------------
 # Generar log
@@ -152,7 +153,6 @@ generar_log() {
 #-----------------------------------------------------------
 # Actualizar sistema
 #-----------------------------------------------------------
-
 actualizar() {
     echo -e "${BLUE}Actualizando...${NC}"
     dnf update -y 2>&1 | tee "$TMP_LOG"
@@ -160,11 +160,9 @@ actualizar() {
     generar_log
 }
 
-
 ############################################################
 # INICIO DEL SCRIPT
 ############################################################
-
 -----------------------------------------------------------
 # Validación del entorno
 -----------------------------------------------------------
