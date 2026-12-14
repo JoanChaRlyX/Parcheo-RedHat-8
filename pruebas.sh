@@ -7,5 +7,5 @@ exclude(){
         esac
     done
 }
-
+dnf update -y "${EXCLUDES[@]}" 2>&1 | tee "$TMP_LOG"
 exclude
