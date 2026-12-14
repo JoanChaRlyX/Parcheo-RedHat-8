@@ -11,6 +11,7 @@ FECHA=$(date +%d%m%Y)
 LOG="log_patching${FECHA}.log"
 TMP_LOG=$(mktemp)
 respuesta=1
+EXCLUDES=()
 
 ############################################################
 # SECCIÓN DE FUNCIONES
@@ -106,32 +107,34 @@ validar_respuesta() {
 #-----------------------------------------------------------
 # Excluir paquetes
 #-----------------------------------------------------------
-exclude(){
+exclude() {
+
     for arg in "$@"; do
+
         case "$arg" in
-            --exclude=*) EXCLUDES+=("$arg");;
+
+            --exclude=*)
+                # Extraer el valor después del signo =
+                paquete="${arg#*=}"
+
+                # Validar que no esté vacío
+                if [[ -z "$paquete" ]]; then
+                    echo "ERROR: Debes indicar un paquete para excluir."
+                    exit 1
+                fi
+
+                EXCLUDES+=("$arg")
+                ;;
+
+            *)
+              	echo "ERROR: Parámetro incorrecto: $arg"
+                echo "Uso correcto: ./prueba.sh --exclude=paquete"
+                exit 1
+                ;;
+
         esac
-    done
+done
 }
-# exclude() {
-#     while true; do
-#         read -ra comando -p "Inserta el comando con los paquetes a excluir (ejemplo dnf update --exclude=java* -y): "
-#         case "${comando[0]}" in
-#             dnf)
-#                 echo "Ejecutando: ${comando[*]}"
-#                 "${comando[@]}"
-#                 break
-#                 ;;
-#             *)
-#                 echo -e "${RED}Comando no permitido.${NC}"
-#                 validar_respuesta
-#                 if [[ $? -ne 0 ]]; then
-#                     break
-#                 fi
-#                 ;;
-#         esac
-#     done
-# }
 
 #-----------------------------------------------------------
 # Generar log
@@ -155,7 +158,7 @@ generar_log() {
 #-----------------------------------------------------------
 actualizar() {
     echo -e "${BLUE}Actualizando...${NC}"
-    dnf update -y 2>&1 | tee "$TMP_LOG"
+    dnf update -y "${EXCLUDES[@]}" 2>&1 | tee "$TMP_LOG"
     RETORNO=${PIPESTATUS[0]}
     generar_log
 }
@@ -169,6 +172,8 @@ actualizar() {
 
 # Verificar permisos de root
 verificar_root
+
+exclude "$@"
 
 # Mostrar filesystem con 90% o más
 df -hTP | egrep '9[0-9]%|100%'
@@ -383,12 +388,12 @@ fi
 # FLUJO DE ACTUALIZACIÓN
 ############################################################
 
-validar_respuesta
-respuesta=$?
-if [[ $respuesta -eq 0 ]]; then
+#validar_respuesta
+#respuesta=$?
+#if [[ $respuesta -eq 0 ]]; then
 
-    exclude
+#    exclude "$@"
 
-fi
+#fi
 
 actualizar
