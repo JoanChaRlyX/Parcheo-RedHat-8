@@ -80,35 +80,10 @@ validar_condiciones_actualizacion() {
 }
 
 #-----------------------------------------------------------
-# Validar respuesta si/no
-#-----------------------------------------------------------
-validar_respuesta() {
-
-    local opcion
-
-    while true; do
-        read -p "¿Excluir paquetes? (si/no): " opcion
-        opcion="${opcion,,}"
-        case "$opcion" in
-
-            si)
-                return 0
-                ;;
-            no)
-                return 1
-                ;;
-            *)
-                echo "Respuesta no válida."
-                ;;
-        esac
-    done
-}
-
-#-----------------------------------------------------------
 # Excluir paquetes
 #-----------------------------------------------------------
 exclude() {
-
+#Validar parametro --exclude
     for arg in "$@"; do
 
         case "$arg" in
@@ -166,14 +141,14 @@ actualizar() {
 ############################################################
 # INICIO DEL SCRIPT
 ############################################################
------------------------------------------------------------
+#-----------------------------------------------------------
 # Validación del entorno
------------------------------------------------------------
+#-----------------------------------------------------------
 
 # Verificar permisos de root
 verificar_root
 
-exclude "$@"
+exclude "$@" #Validar parametro --exclude
 
 # Mostrar filesystem con 90% o más
 df -hTP | egrep '9[0-9]%|100%'
@@ -186,9 +161,9 @@ uptime
 
 echo -e "${GREEN}Comprobaciones iniciales completadas.${NC}"
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # Información del sistema operativo
------------------------------------------------------------
+#-----------------------------------------------------------
 
 echo -e "${BLUE}Versión del SO:${NC}"
 
@@ -387,13 +362,5 @@ fi
 ############################################################
 # FLUJO DE ACTUALIZACIÓN
 ############################################################
-
-#validar_respuesta
-#respuesta=$?
-#if [[ $respuesta -eq 0 ]]; then
-
-#    exclude "$@"
-
-#fi
 
 actualizar
