@@ -13,6 +13,7 @@ LOG="log_patching${FECHA}.log" #Log con fecha actual
 TMP_LOG=$(mktemp) #Temporal
 respuesta=1 #
 EXCLUDES=() #Parametro --excludes
+BACKUPS="/var/backups${FECHA}" #Crear respaldo con fecha
 FOTO=( #Archivos criticos para foto
     ""$BACKUPS"/serviciosActivosAntes.txt"
     ""$BACKUPS"/versionRH.txt"
@@ -25,7 +26,6 @@ FOTO=( #Archivos criticos para foto
     ""$BACKUPS"/firewallantes.txt"
 )
 ERROR=0 #Para validar archivos criticos
-BACKUPS="/var/backups${FECHA}" #Crear respaldo con fecha
 
 ############################################################
 # SECCIÓN DE FUNCIONES
@@ -181,9 +181,9 @@ echo -e "${BLUE}Comprobando repositorios...${NC}"
 dnf repolist
 dnf check-update
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # INICIO DE FOTO
------------------------------------------------------------
+#-----------------------------------------------------------
 echo -e "${BLUE}Iniciando foto...${NC}"
 mkdir -p "$BACKUPS"
 # Archivo de configuración del servidor NFS donde defines qué directorios compartes, qué clientes pueden montarlos y bajo qué permisos.
@@ -191,7 +191,7 @@ cat /etc/exports > "$BACKUPS"/export.txt
 
 # Samba
 cat /etc/samba/smb.conf.master | grep path > "$BACKUPS"/smbconf.txt
-ps -fea | grep -ie smb -ie nmb -ie winbind | grep -v "color=auto|grep -i" > "$BACKUPS"/Servisamba.txt
+ps -fea | grep -Ei '[s]mb|[n]mb|[w]inbind' > "$BACKUPS"/Servisamba.txt
 
 # Chrony
 echo "Servicio Chrony" > "$BACKUPS"/chrony.txt
@@ -205,9 +205,9 @@ cat /etc/hosts >> "$BACKUPS"/hosts.txt
 echo -e "${BLUE}Completado 1 de 4...${NC}"
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # CONFIGURACIÓN DNS Y APACHE
------------------------------------------------------------
+#-----------------------------------------------------------
 cp -fp /etc/resolv.conf "$BACKUPS"/resolv.conf.back
 echo "Carpeta de Configuracion Apache /etc/httpd:" > "$BACKUPS"/permisos_apache.txt
 echo "" >> "$BACKUPS"/permisos_apache.txt
@@ -227,9 +227,9 @@ ls -ld /etc/httpd/conf | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.antes.txt
 echo -e "${BLUE}Completado 2 de 4...${NC}"
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # SERVICIOS Y CONFIGURACIONES
------------------------------------------------------------
+#-----------------------------------------------------------
 systemctl --type service | grep -v "unit" | grep -v UNIT | grep -i active | awk '{print $1}' > "$BACKUPS"/serviciosActivosAntes.txt
 uname -r > "$BACKUPS"/versionRH.txt
 cat /etc/redhat-release >> "$BACKUPS"/versionRH.txt
@@ -266,9 +266,9 @@ cp -fr /etc/sysconfig/network-scripts/ /var/tmp
 echo -e "${BLUE}Completado 3 de 4...${NC}"
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # GRUB Y CONFIGURACIÓN FINAL
------------------------------------------------------------
+#-----------------------------------------------------------
 cat /etc/default/grub > "$BACKUPS"/default-grub.txt
 ls -l /etc/default/grub > "$BACKUPS"/ls-etc-grub.txt
 ls -l /boot/grub2/grub.cfg > "$BACKUPS"/ls-boot-grub.txt
@@ -276,7 +276,7 @@ cat /boot/grub2/grub.cfg > "$BACKUPS"/grub2.cfg
 cat /boot/efi/EFI/redhat/grub.cfg > "$BACKUPS"/fgrub.cfg
 uptime > "$BACKUPS"/uptime.txt
 ps -fea > "$BACKUPS"/ps.txt
-ps -fea | grep -ie nfs -ie rpc -ie rpcbind -ie winbind | grep -v "color=auto|grep -i" > "$BACKUPS"/NFS.txt
+ps -fea | grep -Ei '[n]fs|[r]pc|[w]inbind' > "$BACKUPS"/NFS.txt
 
 # Kernel
 cat /etc/sysctl.conf > "$BACKUPS"/backupsysctlconf.txt
