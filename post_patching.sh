@@ -9,15 +9,29 @@ BLUE='\e[34m'
 NC='\e[0m'  # No Color
 
 ############################################################
+# SECCIÓN DE FUNCIONES
+############################################################
+
+#-----------------------------------------------------------
+# Verificar permisos de superusuario
+#-----------------------------------------------------------
+verificar_root() {
+
+    if [[ $EUID -ne 0 ]]; then
+        echo -e "${RED}Error: No cuenta con permisos de superusuario.${NC}"
+        echo -e "${RED}Ejecute el script con sudo o como root.${NC}"
+        exit 1
+    fi
+}
+
+############################################################
 # INICIO DEL SCRIPT
 ############################################################
+
+verificar_root # Verificar permisos de root
 cd
-chattr +i /etc/pam.d/su
-chattr +i /etc/pam.d/passwd
 chmod u-s /bin/mount
 chmod u-s /bin/umount
-ps -fea > /var/tmp/pspostpatch.txt
-ps -eo "%U %c %a"  |  grep -v "\[*\]" > /var/tmp/PD.txt
 #permisos apache post patching
 echo "Carpeta de Configuracion Apache /etc/httpd:" > /var/tmp/permisos_apacheDespues.txt
 echo "" >> /var/tmp/permisos_apacheDespues.txt
@@ -56,12 +70,12 @@ echo -e "${BLUE}Procesos Antes y Después de NFS/RPC/rpcbind/winbind${NC}";grep 
 echo -e "${BLUE}Procesos Antes y Después de smb/nmb/winbind${NC}";grep -ie smb  -ie nmb -ie winbind /var/tmp/Servisamba.txt | wc -l && ps -fea | grep -ie smb  -ie nmb -ie winbind |grep -v "color=auto\|grep -i"| wc -l
 echo -e "${BLUE}Procesos en general antes y después${NC}";cat /var/tmp/serviciosActivosAntes.txt | wc -l && systemctl --type service|grep -i active|awk {'print $1'}|grep -v "color=auto\|grep -i"| wc -l
 echo -e "${BLUE}Sistema de archivos tmpfs antes y después${NC}"; cat /var/tmp/df.txt | grep -v tmpfs | wc -l ; df -hTP | grep -v tmpfs | wc -l
-echo -e "${BLUE}Interfaces de red antes y después${NC}";cat /var/tmp/ifconfig.txt | grep inet | wc -l && ifconfig | grep inet |grep -vi "grep"| wc -l
-echo -e "${BLUE}Servidores DNS antes y después${NC}";cat /etc/resolv.conf | wc -l && cat /var/tmp/resolv.conf.back | wc -l
-echo -e "${BLUE}Número de conexiones antes:${NC}"; cat /var/tmp/netstat.txt | wc -l; cat /var/tmp/netstat.txt; echo -e "${BLUE}Numero de conexiones despues:${NC}"; netstat -nr | wc -l; netstat -nr
+echo -e "${BLUE}Interfaces de red antes y después${NC}";cat /var/tmp/ipAddr.txt | grep inet | wc -l && ipAddr | grep inet |grep -vi "grep"| wc -l
+echo -e "${BLUE}Servidores DNS antes y después${NC}";cat /var/tmp/resolv.conf.back | wc -l && cat /etc/resolv.conf | wc -l
+echo -e "${BLUE}Número de conexiones antes:${NC}"; cat /var/tmp/ss.txt | wc -l; cat /var/tmp/ss.txt; echo -e "${BLUE}Numero de conexiones despues:${NC}"; ss | wc -l; ss
 echo -e "${BLUE}Versión del SO antes:${NC}";cat /var/tmp/versionRH.txt; echo -e "${BLUE}Versión del SO después:${NC}"; cat /etc/redhat-release; uname -r
 echo -e "${BLUE}Procesos antes y después de firewall${NC}";cat /var/tmp/serviciosActivosAntes.txt | grep -i firewall | wc -l; cat /var/tmp/serviciosActivosDespues.txt | grep -i firewall | wc -l
 echo -e "${BLUE}Estado y configuración antes y después de firewall${NC}";cat /var/tmp/firewallantes.txt | wc -l;cat /var/tmp/firewalldespues.txt | wc -l
-echo -e "${BLUE}Semáforo Kernel antes y después${NC}";cat /var/tmp/semaforo;cat /proc/sys/kernel/sem
+echo -e "${BLUE}Semáforo Kernel antes y después${NC}";cat /var/tmp/semaforo.txt;cat /proc/sys/kernel/sem
 cat /var/tmp/semaforo_id.txt;cat /proc/sys/kernel/sem_next_id
-echo -e "${BLUE}Limites de Kernel antes${NC}";cat /var/tmp/semaforo_kernel;echo -e "${BLUE}Limites de Kernel después${NC}";ipcs -l
+echo -e "${BLUE}Limites de Kernel antes${NC}";cat /var/tmp/semaforo_kernel.txt;echo -e "${BLUE}Limites de Kernel después${NC}";ipcs -l
