@@ -11,7 +11,6 @@ NC='\e[0m' #Sin color
 FECHA=$(date +%d%m%Y) #Fecha actual
 LOG="log_patching${FECHA}.log" #Log con fecha actual
 TMP_LOG=$(mktemp) #Temporal
-respuesta=1 #
 EXCLUDES=() #Parametro --excludes
 BACKUPS="/var/backups${FECHA}" #Crear respaldo con fecha
 FOTO=( #Archivos criticos para foto
@@ -37,8 +36,8 @@ ERROR=0 #Para validar archivos criticos
 verificar_root() {
 
     if [[ $EUID -ne 0 ]]; then
-        echo -e "${RED}Error: No cuenta con permisos de superusuario.${NC}"
-        echo -e "${RED}Ejecute el script con sudo o como root.${NC}"
+        echo -e "${RED}Error: No cuenta con permisos de superusuario.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}Ejecute el script con sudo o como root.${NC}" | tee -a ""$BACKUPS"/$LOG"
         exit 1
     fi
 }
@@ -64,9 +63,9 @@ validar_condiciones_actualizacion() {
 
     if [[ $dias_activo -gt 250 ]]; then
 
-        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}" | tee -a "/root/$LOG"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a "/root/$LOG"
-        echo -e "${RED}Aplicando reinicio de sanidad...${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}Aplicando reinicio de sanidad...${NC}" | tee -a ""$BACKUPS"/$LOG"
         reboot
     fi
 
@@ -79,9 +78,9 @@ validar_condiciones_actualizacion() {
 
     if [[ -n "$fs_lleno" ]]; then
 
-        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}" | tee -a "/root/$LOG"
-        echo "$fs_lleno" | tee -a "/root/$LOG"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo "$fs_lleno" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a ""$BACKUPS"/$LOG"
 	exit 1
     fi
 
@@ -104,7 +103,7 @@ exclude() {
 
                 # Validar que no esté vacío
                 if [[ -z "$paquete" ]]; then
-                    echo "ERROR: Debes indicar un paquete para excluir." | tee -a "/root/$LOG"
+                    echo -e "${RED}ERROR: Debes indicar un paquete para excluir.${NC}" | tee -a ""$BACKUPS"/$LOG"
                     exit 1
                 fi
 
@@ -112,8 +111,8 @@ exclude() {
                 ;;
 
             *)
-              	echo "ERROR: Parámetro incorrecto: $arg" | tee -a "/root/$LOG"
-                echo "Uso correcto: ./prueba.sh --exclude=paquete" | tee -a "/root/$LOG"
+              	echo -e "${RED}ERROR: Parámetro incorrecto: $arg${NC}" | tee -a ""$BACKUPS"/$LOG"
+                echo -e "${RED}Uso correcto: ./prueba.sh --exclude=paquete${NC}" | tee -a ""$BACKUPS"/$LOG"
                 exit 1
                 ;;
 
@@ -143,7 +142,7 @@ generar_log() {
 #-----------------------------------------------------------
 actualizar() {
     echo -e "${BLUE}Actualizando...${NC}"
-    dnf update -y "${EXCLUDES[@]}" 2>&1 | tee "$TMP_LOG"
+    dnf update -y "${EXCLUDES[@]}" 2>&1 | tee -a ""$BACKUPS"/$LOG"
     RETORNO=${PIPESTATUS[0]}
     generar_log
 }
@@ -317,15 +316,15 @@ systemctl status firewalld > "$BACKUPS"/firewallantes.txt
 for ARCHIVO in "${FOTO[@]}"; do
 
     if [[ ! -e "$ARCHIVO" ]]; then
-        echo -e "${RED}ERROR: El archivo $ARCHIVO no existe.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}ERROR: El archivo $ARCHIVO no existe.${NC}" | tee -a ""$BACKUPS"/$LOG"
         ERROR=1
 
     elif [[ ! -f "$ARCHIVO" ]]; then
-        echo -e "${RED}ERROR: $ARCHIVO no es un archivo regular.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}ERROR: $ARCHIVO no es un archivo regular.${NC}" | tee -a ""$BACKUPS"/$LOG"
         ERROR=1
 
     elif [[ ! -s "$ARCHIVO" ]]; then
-        echo -e "${RED}ERROR: El archivo $ARCHIVO se encuentra vacío.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}ERROR: El archivo $ARCHIVO se encuentra vacío.${NC}" | tee -a ""$BACKUPS"/$LOG"
         ERROR=1
     fi
 
@@ -334,7 +333,7 @@ done
 if [[ $ERROR -eq 1 ]]; then
     exit 1
 else
-    echo "FOTO OK" | tee -a "/root/$LOG"
+    echo "FOTO OK" | tee -a ""$BACKUPS"/$LOG"
 fi
 
 echo -e "${GREEN}Completado 4 de 4...${NC}"
