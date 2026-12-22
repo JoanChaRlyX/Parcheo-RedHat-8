@@ -64,10 +64,9 @@ validar_condiciones_actualizacion() {
 
     if [[ $dias_activo -gt 250 ]]; then
 
-        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}"
-        echo -e "${RED}Aplicando reinicio de sanidad...${NC}"
-
+        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a "/root/$LOG"
+        echo -e "${RED}Aplicando reinicio de sanidad...${NC}" | tee -a "/root/$LOG"
         reboot
     fi
 
@@ -80,16 +79,13 @@ validar_condiciones_actualizacion() {
 
     if [[ -n "$fs_lleno" ]]; then
 
-        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}"
-        echo "$fs_lleno"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}"
-
-        return 1
+        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}" | tee -a "/root/$LOG"
+        echo "$fs_lleno" | tee -a "/root/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a "/root/$LOG"
+	exit 1
     fi
 
-
     echo -e "${GREEN}Condiciones de actualización validadas correctamente.${NC}"
-
     return 0
 }
 
@@ -108,7 +104,7 @@ exclude() {
 
                 # Validar que no esté vacío
                 if [[ -z "$paquete" ]]; then
-                    echo "ERROR: Debes indicar un paquete para excluir."
+                    echo "ERROR: Debes indicar un paquete para excluir." | tee -a "/root/$LOG"
                     exit 1
                 fi
 
@@ -116,8 +112,8 @@ exclude() {
                 ;;
 
             *)
-              	echo "ERROR: Parámetro incorrecto: $arg"
-                echo "Uso correcto: ./prueba.sh --exclude=paquete"
+              	echo "ERROR: Parámetro incorrecto: $arg" | tee -a "/root/$LOG"
+                echo "Uso correcto: ./prueba.sh --exclude=paquete" | tee -a "/root/$LOG"
                 exit 1
                 ;;
 
