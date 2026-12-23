@@ -45,7 +45,7 @@ echo "Carpeta de logs Apache /var/log/httpd:" >> "$BACKUPS"/permisos_apacheDespu
 echo "" >> "$BACKUPS"/permisos_apacheDespues.txt
 ls -ltr /var/log/ | grep httpd >> "$BACKUPS"/permisos_apacheDespues.txt
 test -d /etc/httpd && ls -l /etc/httpd/conf/magic | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.despues.txt
-test -f /etc/httpd/conf/magic && test -f "$BACKUPS"/httpd.despues.txt && test -f "$BACKUPS"/httpd.antes.txt && if $(diff "$BACKUPS"/httpd.antes.txt "$BACKUPS"/httpd.despues.txt >/dev/null 2>&1); then echo " "; echo "PERMISOS IGUALES ANTES/DESPUES"; echo " "; else chown -R $(cat "$BACKUPS"/httpd.antes.txt) /etc/httpd/ /var/log/httpd /usr/lib64/httpd/modules ; echo ".... PERMISOS RESTAURADOS ...."; ls -l /etc/httpd/conf/magic | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.perm_rst.txt; fi 
+test -f /etc/httpd/conf/magic && test -f "$BACKUPS"/httpd.despues.txt && test -f "$BACKUPS"/httpd.antes.txt && if diff -q "$BACKUPS"/httpd.antes.txt "$BACKUPS"/httpd.despues.txt >/dev/null 2>&1; then echo " "; echo "PERMISOS IGUALES ANTES/DESPUES"; echo " "; else chown -R $(cat "$BACKUPS"/httpd.antes.txt) /etc/httpd/ /var/log/httpd /usr/lib64/httpd/modules ; echo ".... PERMISOS RESTAURADOS ...."; ls -l /etc/httpd/conf/magic | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.perm_rst.txt; fi 
 #Genera archivos de los servicios post reinicio
 systemctl --type service|grep -v "unit" |grep -v UNIT |grep -i active|awk {'print $1'} > "$BACKUPS"/serviciosActivosDespues.txt 
 echo -e "${BLUE}Borrando caché y temporales...${NC}";dnf clean all
