@@ -35,7 +35,7 @@ cd
 chmod u-s /bin/mount
 chmod u-s /bin/umount
 #permisos apache post patching
-echo "Carpeta de Configuracion Apache /etc/httpd:" > "$BACKUPS"/permisos_apacheDespues.txt
+echo "Carpeta de Configuración Apache /etc/httpd:" > "$BACKUPS"/permisos_apacheDespues.txt
 echo "" >> "$BACKUPS"/permisos_apacheDespues.txt
 ls -ltrR /etc/ | grep http >> "$BACKUPS"/permisos_apacheDespues.txt
 echo "" >> "$BACKUPS"/permisos_apacheDespues.txt
@@ -74,7 +74,7 @@ echo -e "${BLUE}Procesos en general antes y después${NC}";cat "$BACKUPS"/servic
 echo -e "${BLUE}Sistema de archivos tmpfs antes y después${NC}"; cat "$BACKUPS"/df.txt | grep -v tmpfs | wc -l ; df -hTP | grep -v tmpfs | wc -l
 echo -e "${BLUE}Interfaces de red antes y después${NC}";cat "$BACKUPS"/ipAddr.txt | grep inet | wc -l && ip addr | grep inet |grep -vi "grep"| wc -l
 echo -e "${BLUE}Servidores DNS antes y después${NC}";cat "$BACKUPS"/resolv.conf.back | wc -l && cat /etc/resolv.conf | wc -l
-echo -e "${BLUE}Número de conexiones antes:${NC}"; cat "$BACKUPS"/ss.txt | wc -l; echo -e "${BLUE}Numero de conexiones despues:${NC}"; ss | wc -l
+echo -e "${BLUE}Número de conexiones antes:${NC}"; cat "$BACKUPS"/ss.txt | wc -l; echo -e "${BLUE}Numero de conexiones después:${NC}"; ss | wc -l
 echo -e "${BLUE}Versión del SO antes:${NC}";cat "$BACKUPS"/versionRH.txt; echo -e "${BLUE}Versión del SO después:${NC}"; cat /etc/redhat-release; uname -r
 echo -e "${BLUE}Procesos antes y después de firewall${NC}";cat "$BACKUPS"/serviciosActivosAntes.txt | grep -i firewall | wc -l; cat "$BACKUPS"/serviciosActivosDespues.txt | grep -i firewall | wc -l
 echo -e "${BLUE}Estado y configuración antes y después de firewall${NC}";cat "$BACKUPS"/firewallantes.txt | wc -l;cat "$BACKUPS"/firewalldespues.txt | wc -l
