@@ -204,7 +204,7 @@ sleep 1
 # CONFIGURACIÓN DNS Y APACHE
 #-----------------------------------------------------------
 cp -fp /etc/resolv.conf "$BACKUPS"/resolv.conf.back
-echo "Carpeta de Configuracion Apache /etc/httpd:" > "$BACKUPS"/permisos_apache.txt
+echo "Carpeta de Configuración Apache /etc/httpd:" > "$BACKUPS"/permisos_apache.txt
 echo "" >> "$BACKUPS"/permisos_apache.txt
 ls -ltrR /etc/ |grep http >> "$BACKUPS"/permisos_apache.txt
 echo "" >> "$BACKUPS"/permisos_apache.txt
