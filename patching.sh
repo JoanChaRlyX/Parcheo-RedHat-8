@@ -4,13 +4,27 @@
 # SECCIÓN DE VARIABLES GLOBALES
 ############################################################
 
-RED='\e[31m'
-GREEN='\e[32m'
-BLUE='\e[34m'
-FECHA=$(date +%d%m%Y)
-LOG="log_patching${FECHA}.log"
-TMP_LOG=$(mktemp)
-respuesta=1
+RED='\e[31m' #Color de texto rojo
+GREEN='\e[32m' #Color de texto verde
+BLUE='\e[34m' #Color de texto azul
+NC='\e[0m' #Sin color
+FECHA=$(date +%d%m%Y) #Fecha actual
+LOG="log_patching${FECHA}.log" #Log con fecha actual
+TMP_LOG=$(mktemp) #Temporal
+EXCLUDES=() #Parametro --excludes
+BACKUPS="/var/backups${FECHA}" #Crear respaldo con fecha
+FOTO=( #Archivos criticos para foto
+    ""$BACKUPS"/serviciosActivosAntes.txt"
+    ""$BACKUPS"/versionRH.txt"
+    ""$BACKUPS"/ss.txt"
+    ""$BACKUPS"/ipAddr.txt"
+    ""$BACKUPS"/ps.txt"
+    ""$BACKUPS"/semaforo_id.txt"
+    ""$BACKUPS"/semaforo.txt"
+    ""$BACKUPS"/semaforo_kernel.txt"
+    ""$BACKUPS"/firewallantes.txt"
+)
+ERROR=0 #Para validar archivos criticos
 
 ############################################################
 # SECCIÓN DE FUNCIONES
@@ -22,12 +36,11 @@ respuesta=1
 verificar_root() {
 
     if [[ $EUID -ne 0 ]]; then
-        echo -e "${RED}Error: No cuenta con permisos de superusuario.${NC}"
-        echo -e "${RED}Ejecute el script con sudo o como root.${NC}"
+        echo -e "${RED}Error: No cuenta con permisos de superusuario.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}Ejecute el script con sudo o como root.${NC}" | tee -a ""$BACKUPS"/$LOG"
         exit 1
     fi
 }
-
 
 #-----------------------------------------------------------
 # Validar condiciones antes de actualizar
@@ -50,86 +63,61 @@ validar_condiciones_actualizacion() {
 
     if [[ $dias_activo -gt 250 ]]; then
 
-        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}"
-        echo -e "${RED}Aplicando reinicio de sanidad...${NC}"
-
+        echo -e "${RED}ERROR: El servidor lleva más de 250 días activo.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}Aplicando reinicio de sanidad...${NC}" | tee -a ""$BACKUPS"/$LOG"
         reboot
     fi
 
 
     #-------------------------------------------------------
-    # Validar espacio en filesystem
+    # Validar espacio utilizado >90% en filesystem
     #-------------------------------------------------------
 
     fs_lleno=$(df -hTP | awk 'NR>1 && $6+0 > 90 {print $7 " (" $6 ")"}')
 
     if [[ -n "$fs_lleno" ]]; then
 
-        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}"
-        echo "$fs_lleno"
-        echo -e "${RED}La actualización ha sido cancelada.${NC}"
-
-        return 1
+        echo -e "${RED}ERROR: Se encontraron filesystem con más del 90% de uso:${NC}" | tee -a ""$BACKUPS"/$LOG"
+        echo "$fs_lleno" | tee -a ""$BACKUPS"/$LOG"
+        echo -e "${RED}La actualización ha sido cancelada.${NC}" | tee -a ""$BACKUPS"/$LOG"
+	exit 1
     fi
 
-
     echo -e "${GREEN}Condiciones de actualización validadas correctamente.${NC}"
-
     return 0
 }
-
-
-#-----------------------------------------------------------
-# Validar respuesta si/no
-#-----------------------------------------------------------
-
-validar_respuesta() {
-
-    local opcion
-
-    while true; do
-        read -p "¿Excluir paquetes? (si/no): " opcion
-        opcion="${opcion,,}"
-        case "$opcion" in
-
-            si)
-                return 0
-                ;;
-            no)
-                return 1
-                ;;
-            *)
-                echo "Respuesta no válida."
-                ;;
-        esac
-    done
-}
-
 
 #-----------------------------------------------------------
 # Excluir paquetes
 #-----------------------------------------------------------
-
 exclude() {
+#Validar parametro --exclude
+    for arg in "$@"; do
 
-    while true; do
-        read -ra comando -p "Inserta el comando con los paquetes a excluir (ejemplo dnf update --exclude=java* -y): "
-        case "${comando[0]}" in
-            dnf)
-                echo "Ejecutando: ${comando[*]}"
-                "${comando[@]}"
-                break
-                ;;
-            *)
-                echo -e "${RED}Comando no permitido.${NC}"
-                validar_respuesta
-                if [[ $? -ne 0 ]]; then
-                    break
+        case "$arg" in
+
+            --exclude=*)
+                # Extraer el valor después del signo =
+                paquete="${arg#*=}"
+
+                # Validar que no esté vacío
+                if [[ -z "$paquete" ]]; then
+                    echo -e "${RED}ERROR: Debes indicar un paquete para excluir.${NC}" | tee -a ""$BACKUPS"/$LOG"
+                    exit 1
                 fi
+
+                EXCLUDES+=("$arg")
                 ;;
+
+            *)
+              	echo -e "${RED}ERROR: Parámetro incorrecto: $arg${NC}" | tee -a ""$BACKUPS"/$LOG"
+                echo -e "${RED}Uso correcto: ./prueba.sh --exclude=paquete${NC}" | tee -a ""$BACKUPS"/$LOG"
+                exit 1
+                ;;
+
         esac
-    done
+done
 }
 
 #-----------------------------------------------------------
@@ -152,194 +140,155 @@ generar_log() {
 #-----------------------------------------------------------
 # Actualizar sistema
 #-----------------------------------------------------------
-
 actualizar() {
     echo -e "${BLUE}Actualizando...${NC}"
-    dnf update -y 2>&1 | tee "$TMP_LOG"
+    dnf update -y "${EXCLUDES[@]}" 2>&1 | tee -a ""$BACKUPS"/$LOG"
     RETORNO=${PIPESTATUS[0]}
     generar_log
 }
 
-
 ############################################################
 # INICIO DEL SCRIPT
 ############################################################
-
------------------------------------------------------------
+#-----------------------------------------------------------
 # Validación del entorno
------------------------------------------------------------
+#-----------------------------------------------------------
 
-# Verificar permisos de root
-verificar_root
+verificar_root # Verificar permisos de root
+validar_condiciones_actualizacion #Validar dias activo y suficiente espacio en FS
+exclude "$@" #Validar parametro --exclude
 
-# Mostrar filesystem con 90% o más
-df -hTP | egrep '9[0-9]%|100%'
-
-# Montar filesystem
 mount -a
-
 echo -e "${BLUE}Tiempo que lleva el host activo:${NC}"
 uptime
-
 echo -e "${GREEN}Comprobaciones iniciales completadas.${NC}"
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # Información del sistema operativo
------------------------------------------------------------
+#-----------------------------------------------------------
 
 echo -e "${BLUE}Versión del SO:${NC}"
-
 cat /etc/redhat-release
 uname -r
-
 # Mostrar modelo del servidor fisico
 dmidecode -s system-product-name
-
 echo -e "${BLUE}Comprobando repositorios...${NC}"
+dnf repolist
+dnf check-update
 
-yum repolist
-yum check-update --security
-
------------------------------------------------------------
-# LIMPIEZA DE ARCHIVOS TEMPORALES
------------------------------------------------------------
-
-rm -f /var/tmp/*.txt
-rm -f /var/tmp/*.conf
-rm -f /var/tmp/*.cfg
-rm -f /var/tmp/*.back
-sleep 1
-
------------------------------------------------------------
+#-----------------------------------------------------------
 # INICIO DE FOTO
------------------------------------------------------------
-
+#-----------------------------------------------------------
 echo -e "${BLUE}Iniciando foto...${NC}"
-
-# PAM
-lsattr -Ra /etc/pam.d/ > /var/tmp/lsattr-pam-antes.txt 2>/dev/null
-chattr -i /etc/pam.d/passwd
-chattr -i /etc/pam.d/su
-touch /forcefsck
-
-# Exports
-cat /etc/exports > /var/tmp/export.txt
+mkdir -p "$BACKUPS"
+# Archivo de configuración del servidor NFS donde defines qué directorios compartes, qué clientes pueden montarlos y bajo qué permisos.
+cat /etc/exports > "$BACKUPS"/export.txt
 
 # Samba
-cat /etc/samba/smb.conf.master | grep path > /var/tmp/smbconf.txt
-
-ps -fea | grep -ie smb -ie nmb -ie winbind | grep -v "color=auto|grep -i" > /var/tmp/Servisamba.txt
+cat /etc/samba/smb.conf.master | grep path > "$BACKUPS"/smbconf.txt
+ps -fea | grep -Ei '[s]mb|[n]mb|[w]inbind' > "$BACKUPS"/Servisamba.txt
 
 # Chrony
-echo "Servicio Chrony" > /var/tmp/chrony.txt
-echo " " >> /var/tmp/chrony.txt
-
-systemctl status chronyd >> /var/tmp/chrony.txt
-echo " " >> /var/tmp/chrony.txt
-cp -fp /etc/chrony.conf /var/tmp/chrony.conf.back
+echo "Servicio Chrony" > "$BACKUPS"/chrony.txt
+echo " " >> "$BACKUPS"/chrony.txt
+systemctl status chronyd >> "$BACKUPS"/chrony.txt
+echo " " >> "$BACKUPS"/chrony.txt
+cp -fp /etc/chrony.conf "$BACKUPS"/chrony.conf.back
 
 # Hosts
-cat /etc/hosts >> /var/tmp/hosts.txt
-
+cat /etc/hosts >> "$BACKUPS"/hosts.txt
 echo -e "${BLUE}Completado 1 de 4...${NC}"
-
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # CONFIGURACIÓN DNS Y APACHE
------------------------------------------------------------
-cp -fp /etc/resolv.conf /var/tmp/resolv.conf.back
-echo "Carpeta de Configuracion Apache /etc/httpd:" > /var/tmp/permisos_apache.txt
-echo "" >> /var/tmp/permisos_apache.txt
-ls -ltrR /etc/ |grep http >> /var/tmp/permisos_apache.txt
-echo "" >> /var/tmp/permisos_apache.txt
-ls -ltrR /etc/httpd >> /var/tmp/permisos_apache.txt
-echo "" >> /var/tmp/permisos_apache.txt
-echo "Carpeta de logs Apache /var/log/httpd:" >> /var/tmp/permisos_apache.txt
-echo "" >> /var/tmp/permisos_apache.txt
-ls -ltr /var/log/ | grep httpd >> /var/tmp/permisos_apache.txt
+#-----------------------------------------------------------
+cp -fp /etc/resolv.conf "$BACKUPS"/resolv.conf.back
+echo "Carpeta de Configuración Apache /etc/httpd:" > "$BACKUPS"/permisos_apache.txt
+echo "" >> "$BACKUPS"/permisos_apache.txt
+ls -ltrR /etc/ |grep http >> "$BACKUPS"/permisos_apache.txt
+echo "" >> "$BACKUPS"/permisos_apache.txt
+ls -ltrR /etc/httpd >> "$BACKUPS"/permisos_apache.txt
+echo "" >> "$BACKUPS"/permisos_apache.txt
+echo "Carpeta de logs Apache /var/log/httpd:" >> "$BACKUPS"/permisos_apache.txt
+echo "" >> "$BACKUPS"/permisos_apache.txt
+ls -ltr /var/log/ | grep httpd >> "$BACKUPS"/permisos_apache.txt
 mkdir -p /var/log/httpd_backup
 cd /var/log/httpd_backup || exit 1
 tar -zcvf var_log_httpd.tar.gz /var/log/httpd
 tar -zcvf etc_httpd.tar.gz /etc/httpd
 cd || exit 1
-ls -ld /etc/httpd/conf | awk '{ print $3":"$4 }' > /var/tmp/httpd.antes.txt
+ls -ld /etc/httpd/conf | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.antes.txt
 echo -e "${BLUE}Completado 2 de 4...${NC}"
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # SERVICIOS Y CONFIGURACIONES
------------------------------------------------------------
-systemctl --type service | grep -v "unit" | grep -v UNIT | grep -i active | awk '{print $1}' > /var/tmp/serviciosActivosAntes.txt
-uname -r > /var/tmp/versionRH.txt
-cat /etc/redhat-release >> /var/tmp/versionRH.txt
-rpm -qa | grep compat-libstdc* > /var/tmp/compatLibstdc.txt
-cat /etc/fstab > /var/tmp/fstab.txt
+#-----------------------------------------------------------
+systemctl --type service | grep -v "unit" | grep -v UNIT | grep -i active | awk '{print $1}' > "$BACKUPS"/serviciosActivosAntes.txt
+uname -r > "$BACKUPS"/versionRH.txt
+cat /etc/redhat-release >> "$BACKUPS"/versionRH.txt
+rpm -qa | grep compat-libstdc* > "$BACKUPS"/compatLibstdc.txt
+cat /etc/fstab > "$BACKUPS"/fstab.txt
 cat /etc/fstab | wc -l
-cat /etc/mtab > /var/tmp/mtab.txt
-lsof -i > /var/tmp/lsof.txt
-hostname > /var/tmp/hostname.txt
-netstat -r > /var/tmp/netstat.txt
-netstat -nr > /var/tmp/netstat_nr.txt
-ifconfig -a > /var/tmp/ifconfig.txt
-ip addr > /var/tmp/ipAddr.txt
-ip link show > /var/tmp/ipLinkShow.txt
-pvscan > /var/tmp/pvscan.txt
-vgscan > /var/tmp/vgscan.txt
-lvscan > /var/tmp/lvscan.txt
-lvs > /var/tmp/lvs.txt
-java -version > /var/tmp/Java-Version.txt 2>&1
+cat /etc/mtab > "$BACKUPS"/mtab.txt
+lsof -i > "$BACKUPS"/lsof.txt
+hostname > "$BACKUPS"/hostname.txt
+ss > "$BACKUPS"/ss.txt
+ip addr > "$BACKUPS"/ipAddr.txt
+ip link show > "$BACKUPS"/ipLinkShow.txt
+pvscan > "$BACKUPS"/pvscan.txt
+vgscan > "$BACKUPS"/vgscan.txt
+lvscan > "$BACKUPS"/lvscan.txt
+lvs > "$BACKUPS"/lvs.txt
+java -version > "$BACKUPS"/Java-Version.txt 2>&1
 ip a | grep inet
-ip a > /var/tmp/ip_a.txt
+ip a > "$BACKUPS"/ip_a.txt
 cat /etc/sysctl.conf | grep net.ipv4.tcp_mem
 
 # Interfaces de red
-cat /etc/sysconfig/network-scripts/ifcfg-* > /var/tmp/ifcfg.txt
+cat /etc/sysconfig/network-scripts/ifcfg-* > "$BACKUPS"/ifcfg.txt
 
-cat /etc/sysconfig/network > /var/tmp/network.txt
+cat /etc/sysconfig/network > "$BACKUPS"/network.txt
 
 # Procesos por consumo de RAM
-ps -e -orss=,args= |sort -b -k1,1n | tee /var/tmp/consumoram.txt > /dev/null
+ps -e -orss=,args= |sort -b -k1,1n | tee "$BACKUPS"/consumoram.txt > /dev/null
 
 # Kernel y filesystem
-cat /proc/sys/kernel/shmall > /var/tmp/parametroshmall.txt
-cat /proc/mounts > /var/tmp/mounts.txt
+cat /proc/sys/kernel/shmall > "$BACKUPS"/parametroshmall.txt
+cat /proc/mounts > "$BACKUPS"/mounts.txt
 cp -fr /etc/sysconfig/network-scripts/ /var/tmp
 echo -e "${BLUE}Completado 3 de 4...${NC}"
 sleep 1
 
------------------------------------------------------------
+#-----------------------------------------------------------
 # GRUB Y CONFIGURACIÓN FINAL
------------------------------------------------------------
-cat /etc/default/grub > /var/tmp/default-grub.txt
-ls -l /etc/default/grub > /var/tmp/ls-etc-grub.txt
-ls -l /boot/grub2/grub.cfg > /var/tmp/ls-boot-grub.txt
-cat /boot/grub2/grub.cfg > /var/tmp/grub2.cfg
-cat /boot/grub/grub.conf > /var/tmp/grub.conf
-cat /boot/efi/EFI/redhat/grub.cfg > /var/tmp/fgrub.cfg
-cat /boot/grub2/grub.cfg
-cat /boot/grub/grub.conf
-cat /boot/efi/EFI/redhat/grub.conf
-uptime > /var/tmp/uptime.txt
-ps -fea > /var/tmp/ps.txt
-ps -fea | grep -ie nfs -ie rpc -ie rpcbind -ie winbind | grep -v "color=auto|grep -i" > /var/tmp/NFS.txt
+#-----------------------------------------------------------
+cat /etc/default/grub > "$BACKUPS"/default-grub.txt
+ls -l /etc/default/grub > "$BACKUPS"/ls-etc-grub.txt
+ls -l /boot/grub2/grub.cfg > "$BACKUPS"/ls-boot-grub.txt
+cat /boot/grub2/grub.cfg > "$BACKUPS"/grub2.cfg
+cat /boot/efi/EFI/redhat/grub.cfg > "$BACKUPS"/fgrub.cfg
+uptime > "$BACKUPS"/uptime.txt
+ps -fea > "$BACKUPS"/ps.txt
+ps -fea | grep -Ei '[n]fs|[r]pc|[w]inbind' > "$BACKUPS"/NFS.txt
 
 # Kernel
-cat /etc/sysctl.conf > /var/tmp/backupsysctlconf.txt
-sysctl -a > /var/tmp/backup_sysctl-a_antes.txt
-cat /proc/sys/kernel/sem_next_id > /var/tmp/semaforo_id.txt
-cat /proc/sys/kernel/sem > /var/tmp/semaforo
-ipcs -l > /var/tmp/semaforo_kernel
+cat /etc/sysctl.conf > "$BACKUPS"/backupsysctlconf.txt
+sysctl -a > "$BACKUPS"/backup_sysctl-a_antes.txt
+cat /proc/sys/kernel/sem_next_id > "$BACKUPS"/semaforo_id.txt
+cat /proc/sys/kernel/sem > "$BACKUPS"/semaforo.txt
+ipcs -l > "$BACKUPS"/semaforo_kernel.txt
 
 # Paquetes instalados
-rpm -qa --last > /var/tmp/rpm.txt
+rpm -qa --last > "$BACKUPS"/rpm.txt
 
 # Directorio raíz
-ls -l / > /var/tmp/ls.txt
+ls -l / > "$BACKUPS"/ls.txt
 
 # Espacio de disco
-df -i > /var/tmp/inodos.txt
-df -hTP > /var/tmp/df.txt
+df -i > "$BACKUPS"/inodos.txt
+df -hTP > "$BACKUPS"/df.txt
 df -hTP | grep gpfs*
 df -hTP | grep cifs
 df -hTP | grep nfs
@@ -347,30 +296,48 @@ df -hTP | grep ocfs*
 
 
 # Actualizaciones disponibles
-yum check-update --security | grep -i needed > /var/tmp/needed.txt
-cat /var/tmp/needed.txt
+dnf check-update | grep -i needed > "$BACKUPS"/needed.txt
+cat "$BACKUPS"/needed.txt
 
 
 # Apache
-test -d /etc/httpd && ls -l /etc/httpd/conf/magic | awk '{ print $3":"$4 }' > /var/tmp/httpd.antes.txt
+test -d /etc/httpd && ls -l /etc/httpd/conf/magic | awk '{ print $3":"$4 }' > "$BACKUPS"/httpd.antes.txt
 
 # Modelo
-dmidecode -s system-product-name > /var/tmp/tipo.txt
+dmidecode -s system-product-name > "$BACKUPS"/tipo.txt
 
 # Discos
-blkid > /var/tmp/result-blkid.txt
-lsblk > /var/tmp/result-lsblk.txt
+blkid > "$BACKUPS"/result-blkid.txt
+lsblk > "$BACKUPS"/result-lsblk.txt
 
 # Firewall
-systemctl status firewalld > /var/tmp/firewallantes.txt
+systemctl status firewalld > "$BACKUPS"/firewallantes.txt
+
+for ARCHIVO in "${FOTO[@]}"; do
+
+    if [[ ! -e "$ARCHIVO" ]]; then
+        echo -e "${RED}ERROR: El archivo $ARCHIVO no existe.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        ERROR=1
+
+    elif [[ ! -f "$ARCHIVO" ]]; then
+        echo -e "${RED}ERROR: $ARCHIVO no es un archivo regular.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        ERROR=1
+
+    elif [[ ! -s "$ARCHIVO" ]]; then
+        echo -e "${RED}ERROR: El archivo $ARCHIVO se encuentra vacío.${NC}" | tee -a ""$BACKUPS"/$LOG"
+        ERROR=1
+    fi
+
+done
+
+if [[ $ERROR -eq 1 ]]; then
+    exit 1
+else
+    echo "FOTO OK" | tee -a ""$BACKUPS"/$LOG"
+fi
+
 echo -e "${GREEN}Completado 4 de 4...${NC}"
 sleep 1
-
-############################################################
-# VALIDACIONES ANTES DE ACTUALIZAR
-############################################################
-
-validar_condiciones_actualizacion
 
 if [[ $? -ne 0 ]]; then
 
@@ -384,13 +351,5 @@ fi
 ############################################################
 # FLUJO DE ACTUALIZACIÓN
 ############################################################
-
-validar_respuesta
-respuesta=$?
-if [[ $respuesta -eq 0 ]]; then
-
-    exclude
-
-fi
 
 actualizar
